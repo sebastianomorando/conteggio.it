@@ -1,0 +1,26 @@
+{
+  "name": "conteggio.it",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "bun --watch index.ts",
+    "start": "bun run index.ts",
+    "migrate": "bun run migrate.ts",
+    "user:create": "bun run cli/user.ts create",
+    "user:reset-password": "bun run cli/user.ts reset-password",
+    "test": "bun test",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.8.1",
+    "preact": "^10.28.3",
+    "preact-iso": "^2.11.1"
+  }
+}
