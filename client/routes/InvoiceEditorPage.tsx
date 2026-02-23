@@ -52,6 +52,7 @@ interface VatRow {
 }
 
 type PartyRole = "supplier" | "customer";
+type LineTaxDefault = { vatRate: number; nature: NaturaOperazione | "" };
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
@@ -84,6 +85,21 @@ const toRegimeFiscale = (value: unknown, fallback: RegimeFiscale): RegimeFiscale
   return regimeCodeSet.has(value as RegimeFiscale) ? (value as RegimeFiscale) : fallback;
 };
 
+const getDefaultLineTaxForRegime = (regime: RegimeFiscale): LineTaxDefault => {
+  switch (regime) {
+    case "RF19":
+    case "RF02":
+      return { vatRate: 0, nature: "N2.2" };
+    case "RF14":
+      return { vatRate: 0, nature: "N5" };
+    default:
+      return { vatRate: 22, nature: "" };
+  }
+};
+
+const isLineUsingTaxDefault = (line: InvoiceLine, defaults: LineTaxDefault): boolean =>
+  line.vatRate === defaults.vatRate && line.nature === defaults.nature;
+
 const createInitialModel = (): InvoiceEditorModel => {
   const sample = createSamplePayload();
   const supplier = sample.supplier as Record<string, unknown>;
@@ -92,11 +108,13 @@ const createInitialModel = (): InvoiceEditorModel => {
   const customerAddress = customer.address as Record<string, unknown>;
   const generalData = sample.generalData as Record<string, unknown>;
   const transmissionData = sample.transmissionData as Record<string, unknown>;
+  const fiscalRegime = toRegimeFiscale(supplier.fiscalRegime, "RF01");
+  const lineDefaults = getDefaultLineTaxForRegime(fiscalRegime);
 
   return {
     number: toText(generalData.number, "24/2026"),
     subject: toText(generalData.subject, "Consulenza contabile mensile"),
-    fiscalRegime: toRegimeFiscale(supplier.fiscalRegime, "RF01"),
+    fiscalRegime,
     date: toText(generalData.date, new Date().toISOString().slice(0, 10)),
     currency: toText(generalData.currency, "EUR"),
     progressiveSend: toText(transmissionData.progressiveSend, "000000001"),
@@ -127,8 +145,8 @@ const createInitialModel = (): InvoiceEditorModel => {
         description: "Consulenza contabile mensile",
         quantity: 1,
         unitPrice: 100,
-        vatRate: 22,
-        nature: "",
+        vatRate: lineDefaults.vatRate,
+        nature: lineDefaults.nature,
       },
     ],
     notes: "Pagamento a 30 giorni. Grazie per la collaborazione.",
@@ -260,10 +278,11 @@ const InvoiceEditorPage = () => {
           return line;
         }
 
+        const defaults = getDefaultLineTaxForRegime(current.fiscalRegime);
         return {
           ...line,
           vatRate,
-          nature: vatRate > 0 ? "" : line.nature,
+          nature: vatRate > 0 ? "" : line.nature || defaults.nature,
         };
       }),
     }));
@@ -277,13 +296,35 @@ const InvoiceEditorPage = () => {
           return line;
         }
 
+        const defaults = getDefaultLineTaxForRegime(current.fiscalRegime);
         return {
           ...line,
           nature,
-          vatRate: nature ? 0 : line.vatRate,
+          vatRate: nature ? 0 : line.vatRate === 0 ? defaults.vatRate : line.vatRate,
         };
       }),
     }));
+  };
+
+  const updateFiscalRegime = (nextRegime: RegimeFiscale) => {
+    setModel((current) => {
+      const previousDefaults = getDefaultLineTaxForRegime(current.fiscalRegime);
+      const nextDefaults = getDefaultLineTaxForRegime(nextRegime);
+
+      return {
+        ...current,
+        fiscalRegime: nextRegime,
+        lines: current.lines.map((line) =>
+          isLineUsingTaxDefault(line, previousDefaults)
+            ? {
+                ...line,
+                vatRate: nextDefaults.vatRate,
+                nature: nextDefaults.nature,
+              }
+            : line
+        ),
+      };
+    });
   };
 
   const addLine = () => {
@@ -292,12 +333,11 @@ const InvoiceEditorPage = () => {
       lines: [
         ...current.lines,
         {
+          ...getDefaultLineTaxForRegime(current.fiscalRegime),
           id: crypto.randomUUID(),
           description: "",
           quantity: 1,
           unitPrice: 0,
-          vatRate: 22,
-          nature: "",
         },
       ],
     }));
@@ -507,9 +547,7 @@ const InvoiceEditorPage = () => {
               <select
                 value={model.fiscalRegime}
                 onChange={(event) =>
-                  updateModel({
-                    fiscalRegime: (event.currentTarget as HTMLSelectElement).value as RegimeFiscale,
-                  })
+                  updateFiscalRegime((event.currentTarget as HTMLSelectElement).value as RegimeFiscale)
                 }
               >
                 {REGIME_FISCALE_OPTIONS.map((option) => (

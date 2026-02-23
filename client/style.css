@@ -556,6 +556,15 @@ pre {
     padding: 0;
   }
 
+  .sheet-parties {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  .sheet-parties section {
+    break-inside: avoid;
+  }
+
   .sheet-input {
     border: none !important;
     background: transparent !important;
