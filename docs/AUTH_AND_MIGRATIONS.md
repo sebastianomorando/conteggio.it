@@ -1,7 +1,5 @@
 # Auth, utenti e migrazioni
 
-Questa parte replica il pattern usato in `bun-mail-sender`.
-
 ## Migrazioni
 
 - `migrations/0000_setup.sql` crea:

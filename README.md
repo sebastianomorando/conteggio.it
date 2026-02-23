@@ -1,8 +1,24 @@
 # conteggio.it
+Applicazione di contabilità con fatturazione elettronica italiana (FatturaPA) e predisposizione integrazione OpenAPI SDI. 
+Progetto vibe-coded con controllo e progettazione umana
 
-Scaffold per applicazione di contabilita con fatturazione elettronica italiana (FatturaPA) e predisposizione integrazione OpenAPI SDI.
+**Stack:** Bun, PostgreSQL
 
 ## Avvio rapido
+
+Crea il file `.env` nella root del progetto:
+
+```bash
+cp .env.example .env
+```
+
+Configura le variabili:
+
+```env
+DATABASE_URL=postgres://postgres:password@localhost:5432/conteggio
+PORT=3030
+```
+
 
 ```bash
 bun install
@@ -10,8 +26,8 @@ bun run migrate
 bun run start
 ```
 
-L'avvio usa un bootstrap stile `bun-mail-sender`:
-- carica route server da `server/index.ts`
+Struttura:
+- route server su `server/index.ts`
 - bundle frontend SPA da `client/index.html` (Preact + `@preact/signals` + `preact-iso`)
 - espone web app e API con `app.listen()`
 

@@ -10,7 +10,7 @@
 
 ## Obiettivo
 
-Progettare una piattaforma di contabilita con fatturazione elettronica italiana, mantenendo una struttura modulare simile a `email-builder`:
+Progettare una piattaforma di contabilita con fatturazione elettronica italiana, mantenendo una struttura modulare:
 
 - registry centralizzato feature
 - dominio separato per regole FatturaPA

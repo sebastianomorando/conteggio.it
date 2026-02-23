@@ -19,9 +19,9 @@
 
 - Separazione netta tra modello interno e modello API provider.
 - Validazioni locali prima dell'invio verso SDI.
-- Registry-driven feature composition per facilitare espansione moduli.
-- Compatibilita futura con multi-provider (OpenAPI oggi, altri domani).
-- Struttura utenti/sessioni ispirata al progetto `bun-mail-sender` con cookie sessione + API token.
+- Registry-driven feature composition per facilitare l'espansione dei moduli.
+- Compatibilità futura con multi-provider (OpenAPI oggi, altri domani).
+- Struttura utenti/sessioni con cookie sessione + API token.
 
 ## Flusso operativo fatture
 

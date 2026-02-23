@@ -2,7 +2,7 @@
 
 ## Fase 1 - Foundation (attuale)
 
-- Scaffold modulare tipo `email-builder`
+- Scaffold modulare con Bun e PostgreSQL
 - Dominio FatturaPA con builder XML base
 - Layer integrazione OpenAPI SDI
 - Test unitari iniziali
@@ -27,3 +27,10 @@
 - Audit log e firma eventi
 - Multi-tenant e gestione permessi
 - Secondo provider API per failover
+
+## Fase 5 - Controllo gestione
+
+- Report analitici su costi e ricavi
+- Budget tracking e forecast
+- KPI dashboard
+- Export dati per controlleria
