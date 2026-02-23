@@ -350,6 +350,7 @@ export const createSamplePayload = (): Record<string, unknown> => ({
     currency: "EUR",
     date: new Date().toISOString().slice(0, 10),
     number: `AUTO/${new Date().getUTCFullYear()}`,
+    subject: "Consulenza contabile mensile",
     totalAmount: 122,
   },
   lineItems: [

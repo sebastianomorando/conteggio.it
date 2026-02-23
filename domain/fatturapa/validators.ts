@@ -2,6 +2,7 @@ import {
   CODICE_DESTINATARIO_LENGTH,
   PROGRESSIVO_INVIO_MAX_LENGTH,
 } from "./constants";
+import { NATURA_OPTIONS } from "./definitions";
 import type { FatturaElettronicaPayload } from "./types";
 
 export interface ValidationError {
@@ -11,6 +12,7 @@ export interface ValidationError {
 
 const CURRENCY_CODE_REGEX = /^[A-Z]{3}$/;
 const DATE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const NATURA_CODES = new Set(NATURA_OPTIONS.map((option) => option.code));
 
 export const validateFatturaElettronica = (
   payload: FatturaElettronicaPayload
@@ -42,6 +44,13 @@ export const validateFatturaElettronica = (
     errors.push({
       field: "generalData.date",
       message: "Data deve essere in formato YYYY-MM-DD",
+    });
+  }
+
+  if (!payload.supplier.fiscalRegime) {
+    errors.push({
+      field: "supplier.fiscalRegime",
+      message: "RegimeFiscale e obbligatorio per il cedente/prestatore",
     });
   }
 
@@ -78,6 +87,27 @@ export const validateFatturaElettronica = (
       errors.push({
         field: `lineItems[${index}].vatRate`,
         message: "AliquotaIVA non puo essere negativa",
+      });
+    }
+
+    if (line.nature && !NATURA_CODES.has(line.nature)) {
+      errors.push({
+        field: `lineItems[${index}].nature`,
+        message: "Natura non valida secondo codifiche FatturaPA",
+      });
+    }
+
+    if (line.vatRate === 0 && !line.nature) {
+      errors.push({
+        field: `lineItems[${index}].nature`,
+        message: "Natura e obbligatoria quando AliquotaIVA e 0",
+      });
+    }
+
+    if (line.vatRate > 0 && line.nature) {
+      errors.push({
+        field: `lineItems[${index}].nature`,
+        message: "Natura va valorizzata solo con AliquotaIVA pari a 0",
       });
     }
   });

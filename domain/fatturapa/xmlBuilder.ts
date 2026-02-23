@@ -24,16 +24,19 @@ const groupVatSummary = (payload: FatturaElettronicaPayload): DatiRiepilogoIva[]
     return payload.vatSummary;
   }
 
-  const grouped = new Map<number, DatiRiepilogoIva>();
+  const grouped = new Map<string, DatiRiepilogoIva>();
 
   payload.lineItems.forEach((line) => {
-    const row = grouped.get(line.vatRate);
+    const nature = line.nature;
+    const key = `${line.vatRate}|${nature || ""}`;
+    const row = grouped.get(key);
     const taxableAmount = line.totalPrice;
     const taxAmount = Number(((taxableAmount * line.vatRate) / 100).toFixed(2));
 
     if (!row) {
-      grouped.set(line.vatRate, {
+      grouped.set(key, {
         vatRate: line.vatRate,
+        nature,
         taxableAmount,
         taxAmount,
       });
@@ -100,6 +103,7 @@ export const buildFatturaElettronicaXml = (payload: FatturaElettronicaPayload): 
         `<PrezzoUnitario>${formatDecimal(line.unitPrice)}</PrezzoUnitario>`,
         `<PrezzoTotale>${formatDecimal(line.totalPrice)}</PrezzoTotale>`,
         `<AliquotaIVA>${formatDecimal(line.vatRate)}</AliquotaIVA>`,
+        line.nature ? `<Natura>${line.nature}</Natura>` : "",
         "</DettaglioLinee>",
       ].join("")
     )
@@ -110,6 +114,7 @@ export const buildFatturaElettronicaXml = (payload: FatturaElettronicaPayload): 
       [
         "<DatiRiepilogo>",
         `<AliquotaIVA>${formatDecimal(row.vatRate)}</AliquotaIVA>`,
+        row.nature ? `<Natura>${row.nature}</Natura>` : "",
         `<ImponibileImporto>${formatDecimal(row.taxableAmount)}</ImponibileImporto>`,
         `<Imposta>${formatDecimal(row.taxAmount)}</Imposta>`,
         "</DatiRiepilogo>",
@@ -119,6 +124,9 @@ export const buildFatturaElettronicaXml = (payload: FatturaElettronicaPayload): 
 
   const recipientPecNode = payload.transmissionData.recipientPec
     ? `<PECDestinatario>${escapeXml(payload.transmissionData.recipientPec)}</PECDestinatario>`
+    : "";
+  const subjectNode = payload.generalData.subject
+    ? `<Causale>${escapeXml(payload.generalData.subject)}</Causale>`
     : "";
 
   return [
@@ -145,6 +153,7 @@ export const buildFatturaElettronicaXml = (payload: FatturaElettronicaPayload): 
     `<Divisa>${payload.generalData.currency}</Divisa>`,
     `<Data>${payload.generalData.date}</Data>`,
     `<Numero>${escapeXml(payload.generalData.number)}</Numero>`,
+    subjectNode,
     `<ImportoTotaleDocumento>${formatDecimal(payload.generalData.totalAmount)}</ImportoTotaleDocumento>`,
     "</DatiGeneraliDocumento>",
     "</DatiGenerali>",

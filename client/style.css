@@ -186,14 +186,15 @@ body {
 .invoice-editor-grid {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: minmax(280px, 360px) 1fr;
+  grid-template-columns: 1fr;
   gap: 12px;
   align-items: start;
 }
 
-.editor-sidebar {
+.editor-top-row {
   display: grid;
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
 .editor-card {
@@ -203,13 +204,6 @@ body {
   padding: 12px;
   display: grid;
   gap: 10px;
-}
-
-.line-editor-item {
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px;
-  background: #f8fafc;
 }
 
 .autocomplete-list {
@@ -234,18 +228,13 @@ body {
   font-weight: 500;
 }
 
-.line-editor-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
 .invoice-sheet {
   background: #fff;
   border: 1px solid #d8e3ef;
   border-radius: 10px;
   padding: 16px;
   box-shadow: 0 14px 25px rgba(15, 23, 42, 0.08);
+  width: 100%;
 }
 
 .invoice-sheet-header {
@@ -284,6 +273,46 @@ body {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.92rem;
+}
+
+.sheet-lines-toolbar {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet-lines-toolbar h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #334155;
+}
+
+.sheet-add-line-button,
+.sheet-remove-line-button {
+  border: 1px solid #c4d2e1;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 6px 10px;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.sheet-add-line-button {
+  min-width: 34px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.sheet-add-line-button:hover,
+.sheet-remove-line-button:hover {
+  background: #e2e8f0;
+}
+
+.line-actions-cell {
+  text-align: center;
 }
 
 .sheet-lines th,
@@ -459,7 +488,7 @@ pre {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .invoice-editor-grid {
+  .editor-top-row {
     grid-template-columns: 1fr;
   }
 }
@@ -485,9 +514,6 @@ pre {
     grid-template-columns: 1fr;
   }
 
-  .line-editor-row {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media print {

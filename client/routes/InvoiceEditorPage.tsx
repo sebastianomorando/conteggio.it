@@ -7,6 +7,8 @@ import {
   statusOptions,
 } from "../state/appState";
 import type { CounterpartyRecord, InvoiceDraftStatus } from "../types";
+import { IVA_RATE_OPTIONS, NATURA_OPTIONS, REGIME_FISCALE_OPTIONS } from "../../domain/fatturapa/definitions";
+import type { NaturaOperazione, RegimeFiscale } from "../../domain/fatturapa/types";
 
 interface Counterparty {
   companyName: string;
@@ -25,10 +27,13 @@ interface InvoiceLine {
   quantity: number;
   unitPrice: number;
   vatRate: number;
+  nature: NaturaOperazione | "";
 }
 
 interface InvoiceEditorModel {
   number: string;
+  subject: string;
+  fiscalRegime: RegimeFiscale;
   date: string;
   currency: string;
   progressiveSend: string;
@@ -41,6 +46,7 @@ interface InvoiceEditorModel {
 
 interface VatRow {
   vatRate: number;
+  nature?: NaturaOperazione;
   taxableAmount: number;
   taxAmount: number;
 }
@@ -68,6 +74,16 @@ const toText = (value: unknown, fallback: string): string => {
   return trimmed.length > 0 ? trimmed : fallback;
 };
 
+const regimeCodeSet = new Set(REGIME_FISCALE_OPTIONS.map((option) => option.code));
+
+const toRegimeFiscale = (value: unknown, fallback: RegimeFiscale): RegimeFiscale => {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  return regimeCodeSet.has(value as RegimeFiscale) ? (value as RegimeFiscale) : fallback;
+};
+
 const createInitialModel = (): InvoiceEditorModel => {
   const sample = createSamplePayload();
   const supplier = sample.supplier as Record<string, unknown>;
@@ -79,6 +95,8 @@ const createInitialModel = (): InvoiceEditorModel => {
 
   return {
     number: toText(generalData.number, "24/2026"),
+    subject: toText(generalData.subject, "Consulenza contabile mensile"),
+    fiscalRegime: toRegimeFiscale(supplier.fiscalRegime, "RF01"),
     date: toText(generalData.date, new Date().toISOString().slice(0, 10)),
     currency: toText(generalData.currency, "EUR"),
     progressiveSend: toText(transmissionData.progressiveSend, "000000001"),
@@ -110,6 +128,7 @@ const createInitialModel = (): InvoiceEditorModel => {
         quantity: 1,
         unitPrice: 100,
         vatRate: 22,
+        nature: "",
       },
     ],
     notes: "Pagamento a 30 giorni. Grazie per la collaborazione.",
@@ -155,13 +174,15 @@ const InvoiceEditorPage = () => {
   );
 
   const vatSummary = useMemo(() => {
-    const grouped = new Map<number, VatRow>();
+    const grouped = new Map<string, VatRow>();
 
     linesWithTotals.forEach((line) => {
-      const row = grouped.get(line.vatRate);
+      const key = `${line.vatRate}|${line.nature || ""}`;
+      const row = grouped.get(key);
       if (!row) {
-        grouped.set(line.vatRate, {
+        grouped.set(key, {
           vatRate: line.vatRate,
+          nature: line.nature || undefined,
           taxableAmount: line.total,
           taxAmount: line.tax,
         });
@@ -172,7 +193,13 @@ const InvoiceEditorPage = () => {
       row.taxAmount = round2(row.taxAmount + line.tax);
     });
 
-    return Array.from(grouped.values()).sort((left, right) => left.vatRate - right.vatRate);
+    return Array.from(grouped.values()).sort((left, right) => {
+      if (left.vatRate !== right.vatRate) {
+        return left.vatRate - right.vatRate;
+      }
+
+      return (left.nature || "").localeCompare(right.nature || "");
+    });
   }, [linesWithTotals]);
 
   const taxableTotal = useMemo(
@@ -225,6 +252,40 @@ const InvoiceEditorPage = () => {
     }));
   };
 
+  const updateLineVatRate = (lineId: string, vatRate: number) => {
+    setModel((current) => ({
+      ...current,
+      lines: current.lines.map((line) => {
+        if (line.id !== lineId) {
+          return line;
+        }
+
+        return {
+          ...line,
+          vatRate,
+          nature: vatRate > 0 ? "" : line.nature,
+        };
+      }),
+    }));
+  };
+
+  const updateLineNature = (lineId: string, nature: NaturaOperazione | "") => {
+    setModel((current) => ({
+      ...current,
+      lines: current.lines.map((line) => {
+        if (line.id !== lineId) {
+          return line;
+        }
+
+        return {
+          ...line,
+          nature,
+          vatRate: nature ? 0 : line.vatRate,
+        };
+      }),
+    }));
+  };
+
   const addLine = () => {
     setModel((current) => ({
       ...current,
@@ -232,10 +293,11 @@ const InvoiceEditorPage = () => {
         ...current.lines,
         {
           id: crypto.randomUUID(),
-          description: "Nuova prestazione",
+          description: "",
           quantity: 1,
           unitPrice: 0,
           vatRate: 22,
+          nature: "",
         },
       ],
     }));
@@ -330,7 +392,7 @@ const InvoiceEditorPage = () => {
       vatCode: model.supplier.vatCode,
       taxCode: model.supplier.taxCode,
       companyName: model.supplier.companyName,
-      fiscalRegime: "RF01",
+      fiscalRegime: model.fiscalRegime,
       address: {
         street: model.supplier.street,
         zipCode: model.supplier.zipCode,
@@ -357,6 +419,7 @@ const InvoiceEditorPage = () => {
       currency: model.currency,
       date: model.date,
       number: model.number,
+      subject: model.subject,
       totalAmount: grandTotal,
     },
     lineItems: linesWithTotals.map((line) => ({
@@ -366,6 +429,7 @@ const InvoiceEditorPage = () => {
       unitPrice: line.unitPrice,
       totalPrice: line.total,
       vatRate: line.vatRate,
+      ...(line.nature ? { nature: line.nature } : {}),
     })),
     vatSummary,
   });
@@ -388,8 +452,7 @@ const InvoiceEditorPage = () => {
         <div>
           <h2>Editor Fattura WYSIWYG</h2>
           <p class="muted">
-            Modifica la fattura come in un gestionale: struttura contabile a sinistra e anteprima
-            documento modificabile a destra.
+            Modifica testata e contenuto fattura direttamente nel foglio documento.
           </p>
         </div>
         <div class="actions">
@@ -418,7 +481,7 @@ const InvoiceEditorPage = () => {
       </header>
 
       <div class="invoice-editor-grid">
-        <aside class="editor-sidebar print-hidden">
+        <section class="editor-top-row print-hidden">
           <section class="editor-card">
             <h3>Testata documento</h3>
             <label>
@@ -428,6 +491,33 @@ const InvoiceEditorPage = () => {
                 value={model.number}
                 onInput={(event) => updateModel({ number: (event.currentTarget as HTMLInputElement).value })}
               />
+            </label>
+            <label>
+              Soggetto
+              <input
+                type="text"
+                value={model.subject}
+                onInput={(event) =>
+                  updateModel({ subject: (event.currentTarget as HTMLInputElement).value })
+                }
+              />
+            </label>
+            <label>
+              Regime fiscale valido per la fattura che si sta generando
+              <select
+                value={model.fiscalRegime}
+                onChange={(event) =>
+                  updateModel({
+                    fiscalRegime: (event.currentTarget as HTMLSelectElement).value as RegimeFiscale,
+                  })
+                }
+              >
+                {REGIME_FISCALE_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.code} - {option.label}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Data
@@ -468,180 +558,12 @@ const InvoiceEditorPage = () => {
               />
             </label>
           </section>
-
-          <section class="editor-card">
-            <h3>Fornitore</h3>
-            <label>
-              Ragione sociale
-              <input
-                type="text"
-                value={model.supplier.companyName}
-                onInput={(event) =>
-                  updateSupplier("companyName", (event.currentTarget as HTMLInputElement).value)
-                }
-              />
-            </label>
-
-            {supplierSuggestions.length > 0 ? (
-              <div class="autocomplete-list">
-                {supplierSuggestions.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    class="autocomplete-item"
-                    onClick={() => applySuggestion("supplier", entry)}
-                  >
-                    <strong>{entry.name}</strong>
-                    <span>{formatSuggestionMeta(entry)}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            <label>
-              P.IVA
-              <input
-                type="text"
-                value={model.supplier.vatCode}
-                onInput={(event) => updateSupplier("vatCode", (event.currentTarget as HTMLInputElement).value)}
-              />
-            </label>
-            <label>
-              Indirizzo
-              <input
-                type="text"
-                value={model.supplier.street}
-                onInput={(event) => updateSupplier("street", (event.currentTarget as HTMLInputElement).value)}
-              />
-            </label>
-          </section>
-
-          <section class="editor-card">
-            <h3>Cliente</h3>
-            <label>
-              Ragione sociale
-              <input
-                type="text"
-                value={model.customer.companyName}
-                onInput={(event) =>
-                  updateCustomer("companyName", (event.currentTarget as HTMLInputElement).value)
-                }
-              />
-            </label>
-
-            {customerSuggestions.length > 0 ? (
-              <div class="autocomplete-list">
-                {customerSuggestions.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    class="autocomplete-item"
-                    onClick={() => applySuggestion("customer", entry)}
-                  >
-                    <strong>{entry.name}</strong>
-                    <span>{formatSuggestionMeta(entry)}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            <label>
-              P.IVA
-              <input
-                type="text"
-                value={model.customer.vatCode}
-                onInput={(event) => updateCustomer("vatCode", (event.currentTarget as HTMLInputElement).value)}
-              />
-            </label>
-            <label>
-              Indirizzo
-              <input
-                type="text"
-                value={model.customer.street}
-                onInput={(event) => updateCustomer("street", (event.currentTarget as HTMLInputElement).value)}
-              />
-            </label>
-          </section>
-
-          <section class="editor-card">
-            <h3>Righe contabili</h3>
-            <div class="actions">
-              <button type="button" class="ghost" onClick={addLine}>
-                Aggiungi riga
-              </button>
-            </div>
-            {model.lines.map((line) => (
-              <article key={line.id} class="line-editor-item">
-                <label>
-                  Descrizione
-                  <input
-                    type="text"
-                    value={line.description}
-                    onInput={(event) =>
-                      updateLine(line.id, { description: (event.currentTarget as HTMLInputElement).value })
-                    }
-                  />
-                </label>
-                <div class="line-editor-row">
-                  <label>
-                    Qta
-                    <input
-                      type="text"
-                      value={String(line.quantity)}
-                      onInput={(event) =>
-                        updateLine(line.id, {
-                          quantity: sanitizeNumber(
-                            (event.currentTarget as HTMLInputElement).value,
-                            line.quantity
-                          ),
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Prezzo
-                    <input
-                      type="text"
-                      value={String(line.unitPrice)}
-                      onInput={(event) =>
-                        updateLine(line.id, {
-                          unitPrice: sanitizeNumber(
-                            (event.currentTarget as HTMLInputElement).value,
-                            line.unitPrice
-                          ),
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    IVA %
-                    <input
-                      type="text"
-                      value={String(line.vatRate)}
-                      onInput={(event) =>
-                        updateLine(line.id, {
-                          vatRate: sanitizeNumber(
-                            (event.currentTarget as HTMLInputElement).value,
-                            line.vatRate
-                          ),
-                        })
-                      }
-                    />
-                  </label>
-                </div>
-                <div class="actions">
-                  <button type="button" class="ghost danger" onClick={() => removeLine(line.id)}>
-                    Rimuovi
-                  </button>
-                </div>
-              </article>
-            ))}
-          </section>
-        </aside>
+        </section>
 
         <article class="invoice-sheet">
           <header class="invoice-sheet-header">
             <h3>Fattura n. {model.number}</h3>
+            <p class="muted">Soggetto: {model.subject || "-"}</p>
             <p class="muted">Data: {model.date}</p>
           </header>
 
@@ -655,6 +577,21 @@ const InvoiceEditorPage = () => {
                   updateSupplier("companyName", (event.currentTarget as HTMLInputElement).value)
                 }
               />
+              {supplierSuggestions.length > 0 ? (
+                <div class="autocomplete-list print-hidden">
+                  {supplierSuggestions.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      class="autocomplete-item"
+                      onClick={() => applySuggestion("supplier", entry)}
+                    >
+                      <strong>{entry.name}</strong>
+                      <span>{formatSuggestionMeta(entry)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <input
                 class="sheet-input"
                 value={`P.IVA ${model.supplier.vatCode}`}
@@ -690,6 +627,21 @@ const InvoiceEditorPage = () => {
                   updateCustomer("companyName", (event.currentTarget as HTMLInputElement).value)
                 }
               />
+              {customerSuggestions.length > 0 ? (
+                <div class="autocomplete-list print-hidden">
+                  {customerSuggestions.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      class="autocomplete-item"
+                      onClick={() => applySuggestion("customer", entry)}
+                    >
+                      <strong>{entry.name}</strong>
+                      <span>{formatSuggestionMeta(entry)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <input
                 class="sheet-input"
                 value={`P.IVA ${model.customer.vatCode}`}
@@ -717,6 +669,13 @@ const InvoiceEditorPage = () => {
             </section>
           </div>
 
+          <div class="sheet-lines-toolbar print-hidden">
+            <h4>Righe documento</h4>
+            <button type="button" class="sheet-add-line-button" onClick={addLine} aria-label="Aggiungi riga">
+              +
+            </button>
+          </div>
+
           <table class="sheet-lines">
             <thead>
               <tr>
@@ -724,8 +683,10 @@ const InvoiceEditorPage = () => {
                 <th>Descrizione</th>
                 <th>Qta</th>
                 <th>Prezzo</th>
+                <th>Natura</th>
                 <th>IVA</th>
                 <th>Totale</th>
+                <th class="print-hidden">Azioni</th>
               </tr>
             </thead>
             <tbody>
@@ -772,20 +733,50 @@ const InvoiceEditorPage = () => {
                     />
                   </td>
                   <td>
-                    <input
+                    <select
+                      class="sheet-input"
+                      value={line.nature}
+                      onChange={(event) =>
+                        updateLineNature(
+                          line.id,
+                          (event.currentTarget as HTMLSelectElement).value as NaturaOperazione | ""
+                        )
+                      }
+                    >
+                      <option value="">Imponibile (nessuna natura)</option>
+                      {NATURA_OPTIONS.map((option) => (
+                        <option key={option.code} value={option.code}>
+                          {option.code} - {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <select
                       class="sheet-input numeric"
                       value={line.vatRate.toFixed(2)}
-                      onInput={(event) =>
-                        updateLine(line.id, {
-                          vatRate: sanitizeNumber(
-                            (event.currentTarget as HTMLInputElement).value,
-                            line.vatRate
-                          ),
-                        })
+                      onChange={(event) =>
+                        updateLineVatRate(line.id, Number((event.currentTarget as HTMLSelectElement).value))
                       }
-                    />
+                    >
+                      {IVA_RATE_OPTIONS.map((rate) => (
+                        <option key={rate} value={rate.toFixed(2)}>
+                          {rate.toFixed(2)}%
+                        </option>
+                      ))}
+                    </select>
                   </td>
                   <td class="numeric">{line.total.toFixed(2)}</td>
+                  <td class="print-hidden line-actions-cell">
+                    <button
+                      type="button"
+                      class="sheet-remove-line-button"
+                      onClick={() => removeLine(line.id)}
+                      aria-label={`Elimina riga ${line.rowNumber}`}
+                    >
+                      🗑
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -797,14 +788,16 @@ const InvoiceEditorPage = () => {
               <thead>
                 <tr>
                   <th>Aliquota</th>
+                  <th>Natura</th>
                   <th>Imponibile</th>
                   <th>Imposta</th>
                 </tr>
               </thead>
               <tbody>
                 {vatSummary.map((row) => (
-                  <tr key={row.vatRate}>
+                  <tr key={`${row.vatRate}-${row.nature || "none"}`}>
                     <td>{row.vatRate.toFixed(2)}%</td>
+                    <td>{row.nature || "-"}</td>
                     <td class="numeric">{row.taxableAmount.toFixed(2)}</td>
                     <td class="numeric">{row.taxAmount.toFixed(2)}</td>
                   </tr>

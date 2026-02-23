@@ -20,6 +20,29 @@ export type RegimeFiscale =
   | "RF18"
   | "RF19";
 
+export type NaturaOperazione =
+  | "N1"
+  | "N2.1"
+  | "N2.2"
+  | "N3.1"
+  | "N3.2"
+  | "N3.3"
+  | "N3.4"
+  | "N3.5"
+  | "N3.6"
+  | "N4"
+  | "N5"
+  | "N6.1"
+  | "N6.2"
+  | "N6.3"
+  | "N6.4"
+  | "N6.5"
+  | "N6.6"
+  | "N6.7"
+  | "N6.8"
+  | "N6.9"
+  | "N7";
+
 export type TipoDocumento =
   | "TD01"
   | "TD02"
@@ -74,6 +97,7 @@ export interface DatiGeneraliDocumento {
   currency: string;
   date: string;
   number: string;
+  subject?: string;
   totalAmount: number;
 }
 
@@ -84,10 +108,12 @@ export interface DatiBeniServiziLinea {
   unitPrice: number;
   totalPrice: number;
   vatRate: number;
+  nature?: NaturaOperazione;
 }
 
 export interface DatiRiepilogoIva {
   vatRate: number;
+  nature?: NaturaOperazione;
   taxableAmount: number;
   taxAmount: number;
 }
