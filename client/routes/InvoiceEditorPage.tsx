@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   createInvoiceDraftAction,
   createSamplePayload,
+  drafts,
   fetchCounterparties,
+  fetchDrafts,
   pushLog,
   statusOptions,
+  updateInvoiceDraftAction,
 } from "../state/appState";
 import type { CounterpartyRecord, InvoiceDraftStatus } from "../types";
 import { IVA_RATE_OPTIONS, NATURA_OPTIONS, REGIME_FISCALE_OPTIONS } from "../../domain/fatturapa/definitions";
@@ -51,6 +54,10 @@ interface VatRow {
   taxAmount: number;
 }
 
+interface InvoiceEditorPageProps {
+  id?: string;
+}
+
 type PartyRole = "supplier" | "customer";
 type LineTaxDefault = { vatRate: number; nature: NaturaOperazione | "" };
 
@@ -76,6 +83,7 @@ const toText = (value: unknown, fallback: string): string => {
 };
 
 const regimeCodeSet = new Set(REGIME_FISCALE_OPTIONS.map((option) => option.code));
+const natureCodeSet = new Set(NATURA_OPTIONS.map((option) => option.code));
 
 const toRegimeFiscale = (value: unknown, fallback: RegimeFiscale): RegimeFiscale => {
   if (typeof value !== "string") {
@@ -83,6 +91,62 @@ const toRegimeFiscale = (value: unknown, fallback: RegimeFiscale): RegimeFiscale
   }
 
   return regimeCodeSet.has(value as RegimeFiscale) ? (value as RegimeFiscale) : fallback;
+};
+
+const toNature = (value: unknown): NaturaOperazione | "" => {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  return natureCodeSet.has(value as NaturaOperazione) ? (value as NaturaOperazione) : "";
+};
+
+const toRecord = (value: unknown): Record<string, unknown> | null => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+
+  return value as Record<string, unknown>;
+};
+
+const toCounterparty = (raw: unknown, fallback: Counterparty): Counterparty => {
+  const party = toRecord(raw);
+  const address = toRecord(party?.address);
+
+  if (!party) {
+    return fallback;
+  }
+
+  return {
+    companyName: toText(party.companyName, fallback.companyName),
+    vatCode: toText(party.vatCode, fallback.vatCode),
+    taxCode: toText(party.taxCode, fallback.taxCode),
+    street: toText(address?.street, fallback.street),
+    city: toText(address?.city, fallback.city),
+    zipCode: toText(address?.zipCode, fallback.zipCode),
+    province: toText(address?.province, fallback.province),
+    countryCode: toText(address?.countryCode, fallback.countryCode),
+  };
+};
+
+const toLine = (
+  raw: unknown,
+  index: number,
+  fallbackTax: LineTaxDefault
+): InvoiceLine => {
+  const row = toRecord(raw);
+  const quantity = Number(row?.quantity);
+  const unitPrice = Number(row?.unitPrice);
+  const vatRate = Number(row?.vatRate);
+
+  return {
+    id: crypto.randomUUID(),
+    description: toText(row?.description, ""),
+    quantity: Number.isFinite(quantity) ? quantity : 1,
+    unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
+    vatRate: Number.isFinite(vatRate) ? vatRate : fallbackTax.vatRate,
+    nature: toNature(row?.nature) || (Number.isFinite(vatRate) && vatRate === 0 ? fallbackTax.nature : ""),
+  };
 };
 
 const getDefaultLineTaxForRegime = (regime: RegimeFiscale): LineTaxDefault => {
@@ -153,6 +217,40 @@ const createInitialModel = (): InvoiceEditorModel => {
   };
 };
 
+const createModelFromPayload = (payload: unknown): InvoiceEditorModel | null => {
+  const root = toRecord(payload);
+  if (!root) {
+    return null;
+  }
+
+  const base = createInitialModel();
+  const transmissionData = toRecord(root.transmissionData);
+  const generalData = toRecord(root.generalData);
+  const supplier = toRecord(root.supplier);
+  const customer = toRecord(root.customer);
+  const lineItems = Array.isArray(root.lineItems) ? root.lineItems : [];
+
+  const fiscalRegime = toRegimeFiscale(supplier?.fiscalRegime, base.fiscalRegime);
+  const defaultTax = getDefaultLineTaxForRegime(fiscalRegime);
+  const lines = lineItems.length > 0
+    ? lineItems.map((line, index) => toLine(line, index, defaultTax))
+    : base.lines;
+
+  return {
+    ...base,
+    number: toText(generalData?.number, base.number),
+    subject: toText(generalData?.subject, base.subject),
+    fiscalRegime,
+    date: toText(generalData?.date, base.date),
+    currency: toText(generalData?.currency, base.currency),
+    progressiveSend: toText(transmissionData?.progressiveSend, base.progressiveSend),
+    recipientCode: toText(transmissionData?.recipientCode, base.recipientCode),
+    supplier: toCounterparty(supplier, base.supplier),
+    customer: toCounterparty(customer, base.customer),
+    lines,
+  };
+};
+
 const formatSuggestionMeta = (entry: CounterpartyRecord): string => {
   const details: string[] = [];
 
@@ -168,12 +266,17 @@ const formatSuggestionMeta = (entry: CounterpartyRecord): string => {
   return details.join(" - ");
 };
 
-const InvoiceEditorPage = () => {
+const InvoiceEditorPage = ({ id }: InvoiceEditorPageProps) => {
+  const routeDraftId = id ? decodeURIComponent(id) : null;
   const [model, setModel] = useState<InvoiceEditorModel>(createInitialModel());
   const [draftStatus, setDraftStatus] = useState<InvoiceDraftStatus>("draft");
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [hasRequestedDraftFetch, setHasRequestedDraftFetch] = useState(false);
+  const [loadedDraftForRoute, setLoadedDraftForRoute] = useState<string | null>(null);
 
   const [supplierSuggestions, setSupplierSuggestions] = useState<CounterpartyRecord[]>([]);
   const [customerSuggestions, setCustomerSuggestions] = useState<CounterpartyRecord[]>([]);
+  const availableDrafts = drafts.value;
 
   const linesWithTotals = useMemo(
     () =>
@@ -419,6 +522,41 @@ const InvoiceEditorPage = () => {
     return () => clearTimeout(timer);
   }, [model.customer.companyName]);
 
+  useEffect(() => {
+    setHasRequestedDraftFetch(false);
+    setLoadedDraftForRoute(null);
+    if (!routeDraftId) {
+      setActiveDraftId(null);
+    }
+  }, [routeDraftId]);
+
+  useEffect(() => {
+    if (!routeDraftId || loadedDraftForRoute === routeDraftId) {
+      return;
+    }
+
+    const draft = availableDrafts.find((entry) => entry.id === routeDraftId);
+    if (draft) {
+      const mapped = createModelFromPayload(draft.payload);
+      if (mapped) {
+        setModel(mapped);
+        setDraftStatus(draft.status);
+        setActiveDraftId(draft.id);
+        setLoadedDraftForRoute(routeDraftId);
+      } else {
+        pushLog(`Bozza ${routeDraftId} non caricabile: payload non valido`);
+      }
+      return;
+    }
+
+    if (hasRequestedDraftFetch) {
+      return;
+    }
+
+    setHasRequestedDraftFetch(true);
+    void fetchDrafts(true);
+  }, [availableDrafts, routeDraftId, loadedDraftForRoute, hasRequestedDraftFetch]);
+
   const buildPayload = () => ({
     transmissionData: {
       transmissionCountryCode: "IT",
@@ -475,9 +613,17 @@ const InvoiceEditorPage = () => {
   });
 
   const saveDraft = async () => {
-    const ok = await createInvoiceDraftAction(buildPayload(), draftStatus);
+    const targetDraftId = activeDraftId || routeDraftId;
+    const ok = targetDraftId
+      ? await updateInvoiceDraftAction(targetDraftId, buildPayload(), draftStatus)
+      : await createInvoiceDraftAction(buildPayload(), draftStatus);
+
     if (ok) {
-      pushLog(`Bozza fattura ${model.number} salvata con editor WYSIWYG`);
+      pushLog(
+        targetDraftId
+          ? `Fattura ${model.number} aggiornata`
+          : `Nuova bozza fattura ${model.number} salvata`
+      );
     }
   };
 
@@ -486,13 +632,15 @@ const InvoiceEditorPage = () => {
     pushLog("Aperta finestra stampa/PDF in formato A4");
   };
 
+  const isEditingExistingDraft = Boolean(activeDraftId || routeDraftId);
+
   return (
     <section class="panel invoice-editor-panel">
       <header class="invoice-editor-header print-hidden">
         <div>
-          <h2>Editor Fattura WYSIWYG</h2>
+          <h2>{isEditingExistingDraft ? "Modifica Fattura" : "Nuova Fattura"}</h2>
           <p class="muted">
-            Modifica testata e contenuto fattura direttamente nel foglio documento.
+            Compila i dati essenziali e salva senza passaggi tecnici.
           </p>
         </div>
         <div class="actions">
@@ -515,7 +663,7 @@ const InvoiceEditorPage = () => {
             Stampa / PDF A4
           </button>
           <button type="button" onClick={() => void saveDraft()}>
-            Salva bozza
+            {isEditingExistingDraft ? "Salva modifiche" : "Salva fattura"}
           </button>
         </div>
       </header>

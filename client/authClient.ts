@@ -15,7 +15,7 @@ export class AuthClient {
 
   constructor(baseUrl: string = "", fetchImpl: typeof fetch = fetch) {
     this.baseUrl = baseUrl;
-    this.fetchImpl = fetchImpl;
+    this.fetchImpl = fetchImpl.bind(globalThis);
   }
 
   async login(username: string, password: string): Promise<LoginResponse> {

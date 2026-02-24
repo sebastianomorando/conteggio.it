@@ -10,10 +10,10 @@ const SessionBadge = () => {
 
   const text =
     sessionState.value === "authenticated"
-      ? "Autenticato"
+      ? "Accesso attivo"
       : sessionState.value === "booting"
-        ? "Bootstrap"
-        : "Guest";
+        ? "Verifica sessione"
+        : "Accesso richiesto";
 
   return <span class={`session-badge ${tone}`}>{text}</span>;
 };

@@ -1,44 +1,44 @@
-import { companies, defaultCompany, drafts, profile, sessionState } from "../state/appState";
+import { companies, counterparties, defaultCompany, drafts, sessionState } from "../state/appState";
 
 const DashboardPage = () => {
   const companyCount = companies.value.length;
   const draftCount = drafts.value.length;
+  const counterpartyCount = counterparties.value.length;
 
   return (
     <section class="panel">
       <h2>Dashboard</h2>
-      <p class="muted">
-        SPA Preact attiva con routing client-side (`preact-iso`) e stato centralizzato
-        (`@preact/signals`).
-      </p>
+      <p class="muted">Panoramica rapida delle anagrafiche e delle fatture.</p>
 
       <div class="stats-grid">
         <article class="stat-card">
-          <h3>Sessione</h3>
-          <p>{sessionState.value}</p>
+          <h3>Accesso</h3>
+          <p>{sessionState.value === "authenticated" ? "Attivo" : "Non attivo"}</p>
         </article>
         <article class="stat-card">
           <h3>Aziende</h3>
           <p>{companyCount}</p>
         </article>
         <article class="stat-card">
-          <h3>Bozze Fattura</h3>
+          <h3>Fatture</h3>
           <p>{draftCount}</p>
         </article>
         <article class="stat-card">
-          <h3>Default Company</h3>
-          <p>{defaultCompany.value?.name || "Nessuna"}</p>
+          <h3>Azienda predefinita</h3>
+          <p>{defaultCompany.value?.name || "Non impostata"}</p>
+        </article>
+        <article class="stat-card">
+          <h3>Anagrafiche</h3>
+          <p>{counterpartyCount}</p>
         </article>
       </div>
 
       <div class="actions">
-        <a href="/auth" class="button-link">Gestione accesso</a>
-        <a href="/aziende" class="button-link">Gestione aziende</a>
-        <a href="/fatture/editor" class="button-link">Editor fattura</a>
-        <a href="/fatture/bozze" class="button-link">Bozze fattura</a>
+        <a href="/anagrafiche" class="button-link">Apri anagrafiche</a>
+        <a href="/aziende" class="button-link">Apri aziende</a>
+        <a href="/fatture" class="button-link">Apri fatture</a>
+        <a href="/fatture/editor" class="button-link">Crea fattura</a>
       </div>
-
-      <pre>{JSON.stringify(profile.value, null, 2) || "Profilo non disponibile"}</pre>
     </section>
   );
 };

@@ -55,48 +55,40 @@ app.post("/api/companies", async (req: Bun.BunRequest<"/api/companies">) => {
 
     const companyId = Bun.randomUUIDv7();
 
-    await db`BEGIN`;
+    await db.begin(async (tx) => {
+      await tx`INSERT INTO companies ${tx({
+        id: companyId,
+        name,
+        vat_code: body.vat_code?.trim() || null,
+        tax_code: body.tax_code?.trim() || null,
+        owner_user_id: session.userId,
+        created_at: new Date(),
+        updated_at: new Date(),
+      })}`;
 
-    await db`INSERT INTO companies ${db({
-      id: companyId,
-      name,
-      vat_code: body.vat_code?.trim() || null,
-      tax_code: body.tax_code?.trim() || null,
-      owner_user_id: session.userId,
-      created_at: new Date(),
-      updated_at: new Date(),
-    })}`;
+      await tx`INSERT INTO company_users ${tx({
+        id: Bun.randomUUIDv7(),
+        company_id: companyId,
+        user_id: session.userId,
+        role: "owner",
+        created_at: new Date(),
+        updated_at: new Date(),
+      })}`;
 
-    await db`INSERT INTO company_users ${db({
-      id: Bun.randomUUIDv7(),
-      company_id: companyId,
-      user_id: session.userId,
-      role: "owner",
-      created_at: new Date(),
-      updated_at: new Date(),
-    })}`;
+      const userRows = await tx<{ default_company_id: string | null }[]>`
+        SELECT default_company_id
+        FROM users
+        WHERE id = ${session.userId}::uuid
+        LIMIT 1
+      `;
 
-    const userRows = await db<{ default_company_id: string | null }[]>`
-      SELECT default_company_id
-      FROM users
-      WHERE id = ${session.userId}::uuid
-      LIMIT 1
-    `;
-
-    if (!userRows[0]?.default_company_id) {
-      await db`UPDATE users SET default_company_id = ${companyId}, date_updated = ${new Date()} WHERE id = ${session.userId}::uuid`;
-    }
-
-    await db`COMMIT`;
+      if (!userRows[0]?.default_company_id) {
+        await tx`UPDATE users SET default_company_id = ${companyId}, date_updated = ${new Date()} WHERE id = ${session.userId}::uuid`;
+      }
+    });
 
     return Response.json({ id: companyId, name }, { status: 201 });
   } catch (error) {
-    try {
-      await db`ROLLBACK`;
-    } catch {
-      // Ignoriamo rollback senza transazione.
-    }
-
     const message = error instanceof Error ? error.message : "Creazione azienda fallita";
     return Response.json({ error: message }, { status: 400 });
   }

@@ -23,6 +23,18 @@
 - Compatibilità futura con multi-provider (OpenAPI oggi, altri domani).
 - Struttura utenti/sessioni con cookie sessione + API token.
 
+## Ruoli e UX
+
+- `admin`: profilo tecnico per installazione on-prem, configurazioni e integrazioni.
+- `user`: profilo operativo per compilazione, revisione e gestione fatture/anagrafiche.
+- `guest` (roadmap): profilo anonimo per consultazione/edit rapida XML in modalita assistita.
+
+Linee guida UX:
+
+- schermate orientate ai task, non a concetti tecnici
+- riduzione dei passaggi necessari per creare/modificare una fattura
+- import XML singolo e massivo per onboarding/migrazione da altri sistemi
+
 ## Flusso operativo fatture
 
 1. Creazione bozza da template (`templates`).

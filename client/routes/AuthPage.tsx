@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { handleLogin, handleLogout, handleRegister, profile } from "../state/appState";
+import { handleLogin, handleLogout, handleRegister } from "../state/appState";
 
 const AuthPage = () => {
   const [username, setUsername] = useState("");
@@ -24,6 +24,7 @@ const AuthPage = () => {
   return (
     <section class="panel">
       <h2>Accesso</h2>
+      <p class="muted">Dopo il login verrai reindirizzato nell'area riservata.</p>
       <form onSubmit={submitLogin}>
         <label>
           Username o email
@@ -61,9 +62,6 @@ const AuthPage = () => {
           </button>
         </div>
       </form>
-
-      <h3>Profilo</h3>
-      <pre>{profile.value ? JSON.stringify(profile.value, null, 2) : "Non autenticato"}</pre>
     </section>
   );
 };

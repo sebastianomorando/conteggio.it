@@ -110,13 +110,11 @@ class User {
       date_created: new Date(),
     };
 
-    try {
-      await db`BEGIN`;
+    const created = await db.begin(async (tx) => {
+      const rows = await tx`INSERT INTO users ${tx(userToInsert)} RETURNING *`;
+      const createdRow = rows[0] as UserRecord;
 
-      const rows = await db`INSERT INTO users ${db(userToInsert)} RETURNING *`;
-      const created = rows[0] as UserRecord;
-
-      await db`INSERT INTO companies ${db({
+      await tx`INSERT INTO companies ${tx({
         id: companyId,
         name: `Azienda ${input.username}`,
         owner_user_id: userId,
@@ -124,7 +122,7 @@ class User {
         updated_at: new Date(),
       })}`;
 
-      await db`INSERT INTO company_users ${db({
+      await tx`INSERT INTO company_users ${tx({
         id: Bun.randomUUIDv7(),
         company_id: companyId,
         user_id: userId,
@@ -133,23 +131,16 @@ class User {
         updated_at: new Date(),
       })}`;
 
-      await db`UPDATE users SET default_company_id = ${companyId}, date_updated = ${new Date()} WHERE id = ${userId}`;
+      await tx`UPDATE users SET default_company_id = ${companyId}, date_updated = ${new Date()} WHERE id = ${userId}`;
 
-      await db`COMMIT`;
+      return createdRow;
+    });
 
-      return new User({
-        ...created,
-        date_created: new Date(created.date_created),
-        date_updated: created.date_updated ? new Date(created.date_updated) : null,
-      });
-    } catch (error) {
-      try {
-        await db`ROLLBACK`;
-      } catch {
-        // Nessuna transazione aperta.
-      }
-      throw error;
-    }
+    return new User({
+      ...created,
+      date_created: new Date(created.date_created),
+      date_updated: created.date_updated ? new Date(created.date_updated) : null,
+    });
   }
 
   static async login(input: LoginInput, req?: Bun.BunRequest): Promise<Session> {

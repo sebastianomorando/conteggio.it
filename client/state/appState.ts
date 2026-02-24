@@ -1,5 +1,6 @@
 import { computed, signal } from "@preact/signals";
 import { AuthClient } from "../authClient";
+import { parseFatturaElettronicaXml } from "../../domain/fatturapa/xmlParser";
 import type {
   AuthUserProfile,
   CompanySummary,
@@ -274,6 +275,118 @@ export const createInvoiceDraftAction = async (
   } catch (error) {
     pushLog(`Errore creazione bozza: ${toErrorMessage(error)}`);
     return false;
+  }
+};
+
+export const updateInvoiceDraftAction = async (
+  id: string,
+  payload: unknown,
+  status: InvoiceDraftStatus
+): Promise<boolean> => {
+  try {
+    await runTracked(async () => {
+      const updated = await authClient.updateInvoiceDraft({ id, payload, status });
+      pushLog(`Bozza aggiornata: ${updated.id} (${updated.status})`);
+      await fetchDrafts(true);
+      await fetchCounterparties({ silent: true, limit: 80 });
+    });
+    return true;
+  } catch (error) {
+    pushLog(`Errore aggiornamento bozza ${id}: ${toErrorMessage(error)}`);
+    return false;
+  }
+};
+
+export const importInvoiceDraftFromXmlAction = async (
+  xmlContent: string,
+  status: InvoiceDraftStatus = "draft"
+): Promise<boolean> => {
+  try {
+    const payload = parseFatturaElettronicaXml(xmlContent);
+    return await createInvoiceDraftAction(payload, status);
+  } catch (error) {
+    pushLog(`Errore import XML fattura: ${toErrorMessage(error)}`);
+    return false;
+  }
+};
+
+export interface BulkXmlImportEntry {
+  fileName: string;
+  xmlContent: string;
+}
+
+export interface BulkXmlImportFailure {
+  fileName: string;
+  reason: string;
+}
+
+export interface BulkXmlImportResult {
+  total: number;
+  imported: number;
+  failed: number;
+  failures: BulkXmlImportFailure[];
+}
+
+export const importInvoiceDraftsFromXmlBatchAction = async (
+  entries: BulkXmlImportEntry[],
+  status: InvoiceDraftStatus = "draft"
+): Promise<BulkXmlImportResult> => {
+  if (entries.length === 0) {
+    return {
+      total: 0,
+      imported: 0,
+      failed: 0,
+      failures: [],
+    };
+  }
+
+  try {
+    return await runTracked(async () => {
+      let imported = 0;
+      const failures: BulkXmlImportFailure[] = [];
+
+      for (const entry of entries) {
+        try {
+          const payload = parseFatturaElettronicaXml(entry.xmlContent);
+          await authClient.createInvoiceDraft({ payload, status });
+          imported += 1;
+        } catch (error) {
+          const reason = toErrorMessage(error);
+          failures.push({
+            fileName: entry.fileName,
+            reason,
+          });
+          pushLog(`Import XML fallito (${entry.fileName}): ${reason}`);
+        }
+      }
+
+      await Promise.all([
+        fetchDrafts(true),
+        fetchCounterparties({ silent: true, limit: 80 }),
+      ]);
+
+      const failed = entries.length - imported;
+      pushLog(`Import massivo completato: ${imported}/${entries.length} fatture importate`);
+
+      return {
+        total: entries.length,
+        imported,
+        failed,
+        failures,
+      };
+    });
+  } catch (error) {
+    const reason = toErrorMessage(error);
+    pushLog(`Errore import massivo XML: ${reason}`);
+    return {
+      total: entries.length,
+      imported: 0,
+      failed: entries.length,
+      failures: entries.map((entry) => ({
+        fileName: entry.fileName,
+        reason,
+      })),
+    };
   }
 };
 

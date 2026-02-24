@@ -7,7 +7,7 @@ interface NavItemProps {
 
 const NavItem = ({ href, label }: NavItemProps) => {
   const { path } = useLocation();
-  const active = path === href;
+  const active = href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
 
   return (
     <a class={active ? "nav-link active" : "nav-link"} href={href}>

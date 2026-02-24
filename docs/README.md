@@ -10,7 +10,17 @@
 
 ## Obiettivo
 
-Progettare una piattaforma di contabilita con fatturazione elettronica italiana, mantenendo una struttura modulare:
+Progettare una piattaforma di contabilita con fatturazione elettronica italiana, on-premise e con UX semplice orientata a task operativi:
+
+- setup tecnico gestito da utente `admin`
+- utilizzo quotidiano da parte di utenti non tecnici
+- login rapido e area privata
+- elenco fatture con filtri, ricerca, import XML e import massivo
+- apertura/modifica fattura direttamente nell'editor
+- gestione anagrafiche clienti/fornitori
+- evoluzione `guest mode` per consultazione/edit XML e preview fiscale
+
+Mantenendo una struttura modulare:
 
 - registry centralizzato feature
 - dominio separato per regole FatturaPA
