@@ -5,8 +5,8 @@ import { join } from "path";
 
 describe("Bundana", () => {
     let app: Bundana<any>;
-    let server: Bun.Server | null = null;
-    let port: number;
+    let server: Bun.Server<any> | null = null;
+    let port = 0;
 
     beforeEach(() => {
         app = new Bundana();
@@ -22,6 +22,9 @@ describe("Bundana", () => {
     const startServer = () => {
         // Use port 0 to get a random free port
         server = app.listen({ port: 0 });
+        if (!server.port) {
+            throw new Error("Failed to resolve ephemeral port");
+        }
         port = server.port;
         return server;
     };
@@ -242,7 +245,7 @@ describe("Bundana", () => {
         it("should throw error when next() is called multiple times", async () => {
             const badMiddleware = async (req: any, server: any, next: any) => {
                 await next();
-                await next(); // Call next twice
+                return next(); // Call next twice
             };
 
             app.get("/test", () => new Response("OK"), [badMiddleware]);
