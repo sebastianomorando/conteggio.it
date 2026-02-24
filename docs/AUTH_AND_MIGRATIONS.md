@@ -36,9 +36,9 @@
   - `/login`
   - `/logout`
   - `/api/profile`
-  - `/api/token`
-  - `/api/token/generate`
-  - `/api/token/revoke`
+  - `/api/token` (solo `admin`)
+  - `/api/token/generate` (solo `admin`)
+  - `/api/token/revoke` (solo `admin`)
   - `/api/invoices/drafts`
 
 ## Middleware server
@@ -53,9 +53,9 @@
 - `POST /logout`
 - `GET /api/profile`
 - `PUT /api/profile`
-- `GET /api/token`
-- `POST /api/token/generate`
-- `POST /api/token/revoke`
+- `GET /api/token` *(solo admin)*
+- `POST /api/token/generate` *(solo admin)*
+- `POST /api/token/revoke` *(solo admin)*
 - `GET /api/companies`
 - `POST /api/companies`
 - `POST /api/companies/default`

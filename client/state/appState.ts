@@ -168,12 +168,19 @@ export const bootstrapSession = async (): Promise<void> => {
       return;
     }
 
-    await Promise.all([
+    const backgroundTasks: Promise<unknown>[] = [
       fetchCompanies(true),
       fetchCounterparties({ silent: true, limit: 80 }),
       fetchDrafts(true),
-      fetchApiToken(true),
-    ]);
+    ];
+
+    if (currentProfile.role === "admin") {
+      backgroundTasks.push(fetchApiToken(true));
+    } else {
+      apiToken.value = null;
+    }
+
+    await Promise.all(backgroundTasks);
   });
 };
 
@@ -219,6 +226,45 @@ export const handleLogout = async (): Promise<void> => {
     clearSessionData();
     sessionState.value = "guest";
     pushLog("Logout completato");
+  }
+};
+
+
+export const generateApiTokenAction = async (): Promise<boolean> => {
+  if (profile.value?.role !== "admin") {
+    pushLog("Solo un admin puo generare token API");
+    return false;
+  }
+
+  try {
+    await runTracked(async () => {
+      const data = await authClient.generateApiToken();
+      apiToken.value = data.api_token;
+    });
+    pushLog("Token API generato");
+    return true;
+  } catch (error) {
+    pushLog(`Errore generazione API token: ${toErrorMessage(error)}`);
+    return false;
+  }
+};
+
+export const revokeApiTokenAction = async (): Promise<boolean> => {
+  if (profile.value?.role !== "admin") {
+    pushLog("Solo un admin puo revocare token API");
+    return false;
+  }
+
+  try {
+    await runTracked(async () => {
+      await authClient.revokeApiToken();
+      apiToken.value = null;
+    });
+    pushLog("Token API revocato");
+    return true;
+  } catch (error) {
+    pushLog(`Errore revoca API token: ${toErrorMessage(error)}`);
+    return false;
   }
 };
 

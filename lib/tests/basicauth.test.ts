@@ -3,7 +3,7 @@ import { Bundana } from "../Bundana";
 import { basicAuth, basicAuthMultiple } from "../BasicAuthMiddleware";
 
 describe("BasicAuth Middleware", () => {
-    let server: Bun.Server;
+    let server: Bun.Server<any>;
     const port = 3456;
 
     afterAll(() => {

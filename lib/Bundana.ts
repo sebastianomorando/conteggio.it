@@ -18,6 +18,13 @@ export type Middleware<WebSocketData> = (
  * @template WebSocketData The type of data associated with WebSocket connections
  * 
  */
+type ListenOptions<WebSocketData> = Omit<
+    Bun.Serve.Options<WebSocketData, string>,
+    "routes" | "error" | "websocket"
+> & {
+    port?: number;
+};
+
 export class Bundana<WebSocketData> {
     routes: Bun.Serve.Routes<WebSocketData, string>;
     port = Number(process.env.PORT) || 3000;
@@ -182,22 +189,25 @@ export class Bundana<WebSocketData> {
         if (error.code === "ENOENT") {
             return new Response("Not Found", { status: 404 });
         }
-        return Response.json(error, { status: 500 });
+
+        return new Response("Internal Server Error", { status: 500 });
     }
 
-    listen(options?: Bun.Serve.Options<WebSocketData, string>) {
+    listen(options?: ListenOptions<WebSocketData>): Bun.Server<WebSocketData> {
         if (this.server) {
             throw new Error("Server is already running");
         }
         const resolvedPort = options?.port ?? this.port;
 
-        this.server = Bun.serve({
+        const serveOptions = {
             ...options,
             routes: this.routes,
             port: resolvedPort,
             websocket: this.websocket,
             error: this.errorHandler,
-        } as Bun.Serve.Options<WebSocketData, string>);
+        } as Bun.Serve.Options<WebSocketData, string>;
+
+        this.server = Bun.serve(serveOptions);
         console.log(`Listening on port ${resolvedPort}`);
         return this.server;
     }
